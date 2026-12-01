@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.rc text eol=lf
+*.service.* text eol=lf
+config/name text eol=lf
+config/version text eol=lf

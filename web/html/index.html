@@ -170,7 +170,7 @@
                 </a-card>
               </a-col>
               <a-col :sm="24" :lg="12">
-                <a-card title='3X-UI' hoverable>
+                <a-card title='Sulduz XUI' hoverable>
                   <template v-if="panelUpdateModal.info.updateAvailable" #extra>
                     <a-tooltip :overlay-class-name="themeSwitcher.currentTheme"
                       :title='`{{ i18n "pages.index.updatePanel" }}: ${panelUpdateModal.info.latestVersion}`'>
@@ -180,7 +180,7 @@
                       </a-tag>
                     </a-tooltip>
                   </template>
-                  <a rel="noopener" href="https://github.com/MHSanaei/3x-ui/releases" target="_blank">
+                  <a rel="noopener" href="https://github.com/rezafazli1375/sulduz_xui/releases" target="_blank">
                     <a-tag color="green">
                       <span>v{{ .cur_ver }}</span>
                     </a-tag>
@@ -190,9 +190,14 @@
                       <span>@XrayUI</span>
                     </a-tag>
                   </a>
-                  <a rel="noopener" href="https://github.com/MHSanaei/3x-ui/wiki" target="_blank">
+                  <a rel="noopener" href="https://github.com/rezafazli1375/sulduz_xui" target="_blank">
                     <a-tag color="purple">
                       <span>{{ i18n "pages.index.documentation" }}</span>
+                    </a-tag>
+                  </a>
+                  <a rel="noopener" href="https://github.com/MHSanaei/3x-ui" target="_blank">
+                    <a-tag color="blue">
+                      <span>Based on 3X-UI</span>
                     </a-tag>
                   </a>
                 </a-card>
@@ -477,7 +482,7 @@
       </a-form-item>
       <a-form-item style="float: right;">
         <a-button type="primary" icon="download"
-          @click="FileManager.downloadTextFile(logModal.logs?.join('\n'), 'x-ui.log')"></a-button>
+          @click="FileManager.downloadTextFile(logModal.logs?.join('\n'), 'sulduz_xui.log')"></a-button>
       </a-form-item>
     </a-form>
     <div class="ant-input log-container" v-html="logModal.formattedLogs"></div>
@@ -1018,7 +1023,7 @@
           if (message.startsWith("XRAY:")) {
             message = "<b>XRAY: </b>" + escapeHtml(message.substring(5));
           } else {
-            message = "<b>X-UI: </b>" + escapeHtml(message);
+            message = "<b>Sulduz XUI: </b>" + escapeHtml(message);
           }
         }
 
@@ -1486,7 +1491,7 @@
       },
       downloadXrayLogs() {
         if (!Array.isArray(this.xraylogModal.logs) || this.xraylogModal.logs.length === 0) {
-          FileManager.downloadTextFile('', 'x-ui.log');
+          FileManager.downloadTextFile('', 'sulduz_xui.log');
           return;
         }
         const lines = this.xraylogModal.logs.map(l => {
@@ -1506,7 +1511,7 @@
             return JSON.stringify(l);
           }
         }).join('\n');
-        FileManager.downloadTextFile(lines, 'x-ui.log');
+        FileManager.downloadTextFile(lines, 'sulduz_xui.log');
       },
       async openConfig() {
         this.loading(true);

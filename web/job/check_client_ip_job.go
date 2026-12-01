@@ -81,7 +81,7 @@ func (j *CheckClientIpJob) Run() {
 					shouldClearAccessLog = j.processLogFile()
 				} else {
 					if !f2bInstalled {
-						logger.Warning("[LimitIP] Fail2Ban is not installed, Please install Fail2Ban from the x-ui bash menu.")
+						logger.Warning("[LimitIP] Fail2Ban is not installed, Please install Fail2Ban from the sulduz_xui bash menu.")
 					}
 				}
 			}
@@ -422,7 +422,7 @@ func (j *CheckClientIpJob) updateInboundClientIps(inboundClientIps *model.Inboun
 		keptLive = liveIps[:limitIp]
 		bannedLive := liveIps[limitIp:]
 
-		// log format is load-bearing: x-ui.sh create_iplimit_jails builds
+		// log format is load-bearing: sulduz_xui.sh create_iplimit_jails builds
 		// filter.d/3x-ipl.conf with
 		//   failregex = \[LIMIT_IP\]\s*Email\s*=\s*<F-USER>.+</F-USER>\s*\|\|\s*Disconnecting OLD IP\s*=\s*<ADDR>\s*\|\|\s*Timestamp\s*=\s*\d+
 		// don't change the wording.

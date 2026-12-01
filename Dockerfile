@@ -15,7 +15,7 @@ COPY . .
 
 ENV CGO_ENABLED=1
 ENV CGO_CFLAGS="-D_LARGEFILE64_SOURCE"
-RUN go build -ldflags "-w -s" -o build/x-ui main.go
+RUN go build -ldflags "-w -s" -o build/sulduz_xui main.go
 RUN ./DockerInit.sh "$TARGETARCH"
 
 # ========================================================
@@ -35,7 +35,7 @@ RUN apk add --no-cache --update \
 
 COPY --from=builder /app/build/ /app/
 COPY --from=builder /app/DockerEntrypoint.sh /app/
-COPY --from=builder /app/x-ui.sh /usr/bin/x-ui
+COPY --from=builder /app/sulduz_xui.sh /usr/bin/sulduz_xui
 
 
 # Configure fail2ban
@@ -47,11 +47,11 @@ RUN rm -f /etc/fail2ban/jail.d/alpine-ssh.conf \
 
 RUN chmod +x \
   /app/DockerEntrypoint.sh \
-  /app/x-ui \
-  /usr/bin/x-ui
+  /app/sulduz_xui \
+  /usr/bin/sulduz_xui
 
 ENV XUI_ENABLE_FAIL2BAN="true"
 EXPOSE 2053
-VOLUME [ "/etc/x-ui" ]
-CMD [ "./x-ui" ]
+VOLUME [ "/etc/sulduz_xui" ]
+CMD [ "./sulduz_xui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]

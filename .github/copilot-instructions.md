@@ -51,7 +51,7 @@ The main.go accepts flags for admin tasks:
 - Use these by running the binary directly, not via web interface
 
 ### Database Management
-- DB path: Configured via `config.GetDBPath()`, typically `/etc/x-ui/x-ui.db`
+- DB path: Configured via `config.GetDBPath()`, typically `/etc/sulduz_xui/sulduz_xui.db`
 - Models: Located in `database/model/model.go` - Auto-migrated on startup
 - Seeders: Use `HistoryOfSeeders` to prevent re-running migrations
 - Default credentials: admin/admin (hashed with bcrypt)
@@ -122,7 +122,7 @@ Jobs registered in `web/web.go` during server initialization
 ## Deployment & Scripts
 
 ### Installation Script Pattern
-Both `install.sh` and `x-ui.sh` follow these patterns:
+Both `install.sh` and `sulduz_xui.sh` follow these patterns:
 - Multi-distro support via `$release` variable (ubuntu, debian, centos, arch, etc.)
 - Port detection with `is_port_in_use()` using ss/netstat/lsof
 - Systemd service management with distro-specific unit files (`.service.debian`, `.service.arch`, `.service.rhel`)
@@ -133,15 +133,15 @@ Multi-stage Dockerfile:
 2. **Final**: Alpine-based with fail2ban pre-configured
 
 ### Key File Locations (Production)
-- Binary: `/usr/local/x-ui/`
-- Database: `/etc/x-ui/x-ui.db`
-- Logs: `/var/log/x-ui/`
-- Service: `/etc/systemd/system/x-ui.service.*`
+- Binary: `/usr/local/sulduz_xui/`
+- Database: `/etc/sulduz_xui/sulduz_xui.db`
+- Logs: `/var/log/sulduz_xui/`
+- Service: `/etc/systemd/system/sulduz_xui.service.*`
 
 ## Testing & Debugging
 - Set `XUI_DEBUG=true` for detailed logging
-- Check Xray process: `x-ui.sh` script provides menu for status/logs
-- Database inspection: Direct SQLite access to x-ui.db
+- Check Xray process: `sulduz_xui.sh` script provides menu for status/logs
+- Database inspection: Direct SQLite access to sulduz_xui.db
 - Traffic debugging: Check `3xipl.log` for IP limit tracking
 - Telegram bot: Logs show bot initialization and command handling
 

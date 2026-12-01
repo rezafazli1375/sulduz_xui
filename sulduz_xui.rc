@@ -1,15 +1,15 @@
 #!/sbin/openrc-run
 
-command="/usr/local/x-ui/x-ui"
+command="/usr/local/sulduz_xui/sulduz_xui"
 command_background=true
-pidfile="/run/x-ui.pid"
-description="x-ui Service"
-procname="x-ui"
+pidfile="/run/sulduz_xui.pid"
+description="sulduz_xui Service"
+procname="sulduz_xui"
 depend() {
     need net
 }
 start_pre(){
-    cd /usr/local/x-ui
+    cd /usr/local/sulduz_xui
 }
 reload() {
   ebegin "Reloading ${RC_SVCNAME}"

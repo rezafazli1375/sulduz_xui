@@ -1,4 +1,50 @@
+# Sulduz XUI
+
+**Sulduz XUI** is a rebranded, fully isolated fork of [3X-UI](https://github.com/MHSanaei/3x-ui) v2.9.4. Every identifier that could
+collide with an existing 3X-UI / x-ui installation was renamed, so both panels can run on the same server at the same time,
+each with its own binary, database, logs, systemd unit and control command.
+
+## Install
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/rezafazli1375/sulduz_xui/main/install.sh) v2.9.4-sx.1
+```
+
+Control menu afterwards: `sulduz_xui`
+
+## What makes it safe to run next to an existing x-ui panel
+
+| Component | 3X-UI / x-ui | Sulduz XUI |
+|---|---|---|
+| Install folder | `/usr/local/x-ui` | `/usr/local/sulduz_xui` |
+| Database folder | `/etc/x-ui/x-ui.db` | `/etc/sulduz_xui/sulduz_xui.db` |
+| Logs | `/var/log/x-ui` | `/var/log/sulduz_xui` |
+| systemd unit | `x-ui.service` | `sulduz_xui.service` |
+| OpenRC script | `/etc/init.d/x-ui` | `/etc/init.d/sulduz_xui` |
+| Control command | `x-ui` | `sulduz_xui` |
+| Release asset | `x-ui-linux-amd64.tar.gz` | `sulduz_xui-linux-amd64.tar.gz` |
+| TLS output folder | `/root/cert/<domain>` | `/root/cert-sulduz_xui/<domain>` |
+| BBR sysctl file | `/etc/sysctl.d/99-bbr-x-ui.conf` | `/etc/sysctl.d/99-bbr-sulduz_xui.conf` |
+| Xray API inbound | `127.0.0.1:62789` | `127.0.0.1:63789` |
+| Xray metrics | `127.0.0.1:11111` | `127.0.0.1:11112` |
+| Panel update source | `MHSanaei/3x-ui` releases | `rezafazli1375/sulduz_xui` releases |
+
+`install.sh` and `update.sh` additionally abort when `XUI_MAIN_FOLDER` points at an `/x-ui` path, so the fork can never
+overwrite an upstream installation. The in-panel updater and the CLI self-update were repointed to this repository: clicking
+"update" inside Sulduz XUI can never pull an upstream 3.x release over your build.
+
+Default listening ports are unchanged (`2053` panel, `2096` subscription) — pick free ones at install time if another panel
+already owns them. Inbound ports are always your responsibility: two panels on one host must not publish the same inbound port.
+
+The Go module path (`github.com/mhsanaei/3x-ui/v2`) is intentionally kept, so upstream fixes stay mergeable.
+
+> Built on 3X-UI by [MHSanaei](https://github.com/MHSanaei/3x-ui), licensed under GNU GPL v3. The original documentation
+> below refers to the upstream project and its paths, not to this fork.
+
+---
+
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md)
+
 
 <p align="center">
   <picture>

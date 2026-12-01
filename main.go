@@ -458,7 +458,7 @@ func main() {
 		fmt.Println()
 		fmt.Println("Commands:")
 		fmt.Println("    run            run web panel")
-		fmt.Println("    migrate        migrate form other/old x-ui")
+		fmt.Println("    migrate        migrate form other/old sulduz_xui")
 		fmt.Println("    setting        set settings")
 	}
 
