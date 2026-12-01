@@ -1,3 +1,6 @@
+> **Sulduz XUI fork** - this page still documents upstream 3X-UI. Install this fork with
+> `bash <(curl -Ls https://raw.githubusercontent.com/rezafazli1375/sulduz_xui/main/install.sh) v2.9.4-sx.1` - control menu: `sulduz_xui` - [English README](/README.md)
+
 [English](/README.md) | [فارسی](/README.fa_IR.md) | [العربية](/README.ar_EG.md) | [中文](/README.zh_CN.md) | [Español](/README.es_ES.md) | [Русский](/README.ru_RU.md)
 
 <p align="center">
