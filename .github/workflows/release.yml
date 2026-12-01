@@ -3,21 +3,8 @@ name: Release Sulduz XUI
 on:
   workflow_dispatch:
   push:
-    branches:
-      - "**"
     tags:
       - "v*"
-    paths:
-      - "**.js"
-      - "**.css"
-      - "**.html"
-      - "**.sh"
-      - "**.go"
-      - "go.mod"
-      - "go.sum"
-      - "sulduz_xui.service.debian"
-      - "sulduz_xui.service.arch"
-      - "sulduz_xui.service.rhel"
   pull_request:
 
 jobs:
