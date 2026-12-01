@@ -423,7 +423,7 @@ func (j *CheckClientIpJob) updateInboundClientIps(inboundClientIps *model.Inboun
 		bannedLive := liveIps[limitIp:]
 
 		// log format is load-bearing: sulduz_xui.sh create_iplimit_jails builds
-		// filter.d/3x-ipl.conf with
+		// filter.d/sulduz_xui-ipl.conf with
 		//   failregex = \[LIMIT_IP\]\s*Email\s*=\s*<F-USER>.+</F-USER>\s*\|\|\s*Disconnecting OLD IP\s*=\s*<ADDR>\s*\|\|\s*Timestamp\s*=\s*\d+
 		// don't change the wording.
 		for _, ipTime := range bannedLive {

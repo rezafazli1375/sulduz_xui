@@ -4,6 +4,15 @@
 collide with an existing 3X-UI / x-ui installation was renamed, so both panels can run on the same server at the same time,
 each with its own binary, database, logs, systemd unit and control command.
 
+## Coexistence notes
+
+Installation, updates, uninstall, certificates and logs are fully separated. Two host-wide menu actions are **not** separable
+and must only ever be run from one panel:
+
+- BBR / `sysctl` tuning — it rewrites `/etc/sysctl.conf` in place, which is shared by every panel on the host.
+- Fail2ban IP-limit jail — the jail itself is renamed to `sulduz_xui-ipl` so it no longer overwrites the upstream `3x-ipl` jail,
+  but fail2ban config files and the ban state are still one per host.
+
 ## Install
 
 ```bash
