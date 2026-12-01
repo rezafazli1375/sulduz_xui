@@ -36,6 +36,10 @@ overwrite an upstream installation. The in-panel updater and the CLI self-update
 Default listening ports are unchanged (`2053` panel, `2096` subscription) — pick free ones at install time if another panel
 already owns them. Inbound ports are always your responsibility: two panels on one host must not publish the same inbound port.
 
+Upstream 2.9.4 forces a Let's Encrypt certificate (option 2, IP address) and stops the panel to grab port 80. On a host where
+nginx already owns port 80 that both fails and disturbs the existing site, so this fork adds **option `0`: skip SSL** and keep the
+panel on HTTP. Choose it, then front the panel with your existing HTTPS host if you need TLS.
+
 The Go module path (`github.com/mhsanaei/3x-ui/v2`) is intentionally kept, so upstream fixes stay mergeable.
 
 > Built on 3X-UI by [MHSanaei](https://github.com/MHSanaei/3x-ui), licensed under GNU GPL v3. The original documentation
