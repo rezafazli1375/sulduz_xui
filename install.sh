@@ -703,7 +703,7 @@ config_after_install() {
     local isFreshInstall="false"
     if [[ ${#existing_webBasePath} -lt 4 ]]; then
         isFreshInstall="true"
-    elif [[ "$existing_hasDefaultCredential" == "true" && "${existing_webBasePath}" == "sulduzxui" && "${existing_port}" == "${sx_panel_port:-1302}" ]]; then
+    elif [[ "$existing_hasDefaultCredential" == "true" && "${existing_webBasePath%/}" == "sulduzxui" && "${existing_port}" == "${sx_panel_port:-1302}" ]]; then
         # 1302 + /sulduzxui/ are the defaults of this fork, so re-running the installer
         # over an untouched panel must stay deterministic instead of randomising it
         isFreshInstall="true"
