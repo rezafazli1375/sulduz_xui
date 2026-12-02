@@ -716,7 +716,7 @@ config_after_install() {
             local config_password="admin"
             local config_port="${sx_panel_port:-1302}"
 
-            if ss -ltn 2> /dev/null | awk -v p=":${config_port}$" '$4 ~ p {exit 0} END {exit 1}'; then
+            if is_port_in_use "${config_port}"; then
                 config_port=$(shuf -i 1024-62000 -n 1)
                 echo -e "${yellow}Requested port 1302 is busy, using random free port ${config_port} instead${plain}"
             fi
