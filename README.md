@@ -16,8 +16,22 @@ and must only ever be run from one panel:
 ## Install
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/rezafazli1375/sulduz_xui/main/install.sh) v2.9.4-sx.1
+bash <(curl -Ls https://raw.githubusercontent.com/rezafazli1375/sulduz_xui/main/install.sh)
 ```
+
+No version argument is needed - the installer resolves the latest release. The install never asks a question and ends with:
+
+| | |
+|---|---|
+| URL | `http://<server-ip>:1302/sulduzxui/` |
+| Username | `admin` |
+| Password | `admin` |
+| TLS | none, plain HTTP |
+| Subscription port | `2096` |
+
+If `1302` is already taken the installer picks a free port and prints it. Override the request with
+`sx_panel_port=1302 bash <(curl -Ls ...)`. **Change the password before exposing the panel** (`sulduz_xui` → option 6), and add
+TLS later with option 19.
 
 Control menu afterwards: `sulduz_xui`
 
@@ -42,12 +56,30 @@ Control menu afterwards: `sulduz_xui`
 overwrite an upstream installation. The in-panel updater and the CLI self-update were repointed to this repository: clicking
 "update" inside Sulduz XUI can never pull an upstream 3.x release over your build.
 
-Default listening ports are unchanged (`2053` panel, `2096` subscription) — pick free ones at install time if another panel
-already owns them. Inbound ports are always your responsibility: two panels on one host must not publish the same inbound port.
+Panel ports are fixed by this fork: **1302** for the web panel and **2096** for the subscription, so the defaults never collide
+with the upstream 2053/8080 choices. Inbound ports are always your responsibility: two panels on one host must not publish the
+same inbound port.
 
-Upstream 2.9.4 forces a Let's Encrypt certificate (option 2, IP address) and stops the panel to grab port 80. On a host where
-nginx already owns port 80 that both fails and disturbs the existing site, so this fork adds **option `0`: skip SSL** and keep the
-panel on HTTP. Choose it, then front the panel with your existing HTTPS host if you need TLS.
+Upstream 2.9.4 forces a Let's Encrypt certificate during install and stops the panel to grab port 80. On a host where nginx
+already owns port 80 that both fails and disturbs the existing site, so this fork installs on plain HTTP and leaves certificate
+issuance to menu option 19 (or to your own reverse proxy).
+
+## Loading a 3x-ui backup next to the running panel
+
+`import_xui_db` takes a database copied from another 3x-ui / x-ui installation and makes it safe to run here:
+
+```bash
+sulduz_xui import-xui-backup /root/x-ui.db     # or menu option 27
+```
+
+It reads the source file only, keeps the current sulduz_xui database as `*.pre-import-<timestamp>`, and then re-applies the
+isolated identity on the copy: web port, base path and subscription port stay as they are, certificate paths are cleared so the
+panel does not start on the other host's TLS, the Telegram bot is left disabled so two panels cannot poll one token, the xray
+API and metrics inbounds are moved to `63789` / `11112`, and any imported inbound whose port is already bound on this server is
+disabled instead of stealing it from the running panel.
+
+A backup taken from 3x-ui newer than 2.9.4 stores its clients in a separate table that this fork cannot read; the importer
+detects that and stops before switching the panel over.
 
 The Go module path (`github.com/mhsanaei/3x-ui/v2`) is intentionally kept, so upstream fixes stay mergeable.
 

@@ -15,7 +15,7 @@ case "$xui_folder" in
     */x-ui*) echo -e "${red}Refusing to run: xui_folder=$xui_folder belongs to an upstream x-ui installation${plain}" && exit 1 ;;
 esac
 
-SSL_SCHEME="https"
+SSL_SCHEME="http"
 
 # check root
 [[ $EUID -ne 0 ]] && echo -e "${red}Fatal error: ${plain} Please run this script with root privilege \n " && exit 1
@@ -700,34 +700,35 @@ config_after_install() {
         fi
     done
 
+    local isFreshInstall="false"
     if [[ ${#existing_webBasePath} -lt 4 ]]; then
-        if [[ "$existing_hasDefaultCredential" == "true" ]]; then
-            local config_webBasePath=$(gen_random_string 18)
-            local config_username=$(gen_random_string 10)
-            local config_password=$(gen_random_string 10)
+        isFreshInstall="true"
+    elif [[ "$existing_hasDefaultCredential" == "true" && "${existing_webBasePath}" == "sulduzxui" && "${existing_port}" == "${sx_panel_port:-1302}" ]]; then
+        # 1302 + /sulduzxui/ are the defaults of this fork, so re-running the installer
+        # over an untouched panel must stay deterministic instead of randomising it
+        isFreshInstall="true"
+    fi
 
-            read -rp "Would you like to customize the Panel Port settings? (If not, a random port will be applied) [y/n]: " config_confirm
-            if [[ "${config_confirm}" == "y" || "${config_confirm}" == "Y" ]]; then
-                read -rp "Please set up the panel port: " config_port
-                echo -e "${yellow}Your Panel Port is: ${config_port}${plain}"
-            else
-                local config_port=$(shuf -i 1024-62000 -n 1)
-                echo -e "${yellow}Generated random port: ${config_port}${plain}"
+    if [[ "$isFreshInstall" == "true" ]]; then
+        if [[ "$existing_hasDefaultCredential" == "true" ]]; then
+            local config_webBasePath="sulduzxui"
+            local config_username="admin"
+            local config_password="admin"
+            local config_port="${sx_panel_port:-1302}"
+
+            if ss -ltn 2> /dev/null | awk -v p=":${config_port}$" '$4 ~ p {exit 0} END {exit 1}'; then
+                config_port=$(shuf -i 1024-62000 -n 1)
+                echo -e "${yellow}Requested port 1302 is busy, using random free port ${config_port} instead${plain}"
             fi
 
             ${xui_folder}/sulduz_xui setting -username "${config_username}" -password "${config_password}" -port "${config_port}" -webBasePath "${config_webBasePath}"
 
-            echo ""
-            echo -e "${green}═══════════════════════════════════════════${plain}"
-            echo -e "${green}     SSL Certificate Setup     ${plain}"
-            echo -e "${green}═══════════════════════════════════════════${plain}"
-            echo -e "${yellow}A certificate is recommended; choose 0 to stay on HTTP (e.g. when nginx owns port 80).${plain}"
-            echo -e "${yellow}Let's Encrypt now supports both domains and IP addresses!${plain}"
-            echo ""
+            if [[ -z "${server_ip}" ]]; then
+                server_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+            fi
+            SSL_SCHEME="http"
+            SSL_HOST="${server_ip}"
 
-            prompt_and_setup_ssl "${config_port}" "${config_webBasePath}" "${server_ip}"
-
-            # Display final credentials and access information
             echo ""
             echo -e "${green}═══════════════════════════════════════════${plain}"
             echo -e "${green}     Panel Installation Complete!         ${plain}"
@@ -738,63 +739,29 @@ config_after_install() {
             echo -e "${green}WebBasePath: ${config_webBasePath}${plain}"
             echo -e "${green}Access URL:  ${SSL_SCHEME}://${SSL_HOST}:${config_port}/${config_webBasePath}${plain}"
             echo -e "${green}═══════════════════════════════════════════${plain}"
-            echo -e "${yellow}⚠ IMPORTANT: Save these credentials securely!${plain}"
-            if [[ "${SSL_SCHEME}" == "https" ]]; then
-                echo -e "${yellow}⚠ SSL Certificate: Enabled and configured${plain}"
-            else
-                echo -e "${yellow}⚠ SSL Certificate: skipped, panel serves plain HTTP${plain}"
-            fi
+            echo -e "${yellow}⚠ admin/admin over plain HTTP: change the password and add SSL from the sulduz_xui menu (option 19)${plain}"
         else
             local config_webBasePath=$(gen_random_string 18)
             echo -e "${yellow}WebBasePath is missing or too short. Generating a new one...${plain}"
             ${xui_folder}/sulduz_xui setting -webBasePath "${config_webBasePath}"
             echo -e "${green}New WebBasePath: ${config_webBasePath}${plain}"
 
-            # If the panel is already installed but no certificate is configured, prompt for SSL now
-            if [[ -z "${existing_cert}" ]]; then
-                echo ""
-                echo -e "${green}═══════════════════════════════════════════${plain}"
-                echo -e "${green}     SSL Certificate Setup (RECOMMENDED)   ${plain}"
-                echo -e "${green}═══════════════════════════════════════════${plain}"
-                echo -e "${yellow}Let's Encrypt now supports both domains and IP addresses!${plain}"
-                echo ""
-                prompt_and_setup_ssl "${existing_port}" "${config_webBasePath}" "${server_ip}"
-                echo -e "${green}Access URL:  ${SSL_SCHEME}://${SSL_HOST}:${existing_port}/${config_webBasePath}${plain}"
-            else
-                # If a cert already exists, just show the access URL
-                echo -e "${green}Access URL: ${SSL_SCHEME}://${server_ip}:${existing_port}/${config_webBasePath}${plain}"
-            fi
+            # Certificate is not issued during install; option 19 of the sulduz_xui menu does it
+            echo -e "${green}Access URL:  http://${server_ip}:${existing_port}/${config_webBasePath}${plain}"
         fi
     else
         if [[ "$existing_hasDefaultCredential" == "true" ]]; then
-            local config_username=$(gen_random_string 10)
-            local config_password=$(gen_random_string 10)
-
-            echo -e "${yellow}Default credentials detected. Security update required...${plain}"
-            ${xui_folder}/sulduz_xui setting -username "${config_username}" -password "${config_password}"
-            echo -e "Generated new random login credentials:"
-            echo -e "###############################################"
-            echo -e "${green}Username: ${config_username}${plain}"
-            echo -e "${green}Password: ${config_password}${plain}"
-            echo -e "###############################################"
+            echo -e "${yellow}Keeping the default login admin/admin as configured for this panel.${plain}"
+            echo -e "${red}Change it before exposing the panel: sulduz_xui → option 6${plain}"
         else
             echo -e "${green}Username, Password, and WebBasePath are properly set.${plain}"
         fi
 
-        # Existing install: if no cert configured, prompt user for SSL setup
-        # Properly detect empty cert by checking if cert: line exists and has content after it
-        existing_cert=$(${xui_folder}/sulduz_xui setting -getCert true | grep 'cert:' | awk -F': ' '{print $2}' | tr -d '[:space:]')
-        if [[ -z "$existing_cert" ]]; then
-            echo ""
-            echo -e "${green}═══════════════════════════════════════════${plain}"
-            echo -e "${green}     SSL Certificate Setup (RECOMMENDED)   ${plain}"
-            echo -e "${green}═══════════════════════════════════════════${plain}"
-            echo -e "${yellow}Let's Encrypt now supports both domains and IP addresses!${plain}"
-            echo ""
-            prompt_and_setup_ssl "${existing_port}" "${existing_webBasePath}" "${server_ip}"
-            echo -e "${green}Access URL:  ${SSL_SCHEME}://${SSL_HOST}:${existing_port}/${existing_webBasePath}${plain}"
-        else
+        if [[ -n "$existing_cert" ]]; then
             echo -e "${green}SSL certificate already configured. No action needed.${plain}"
+        else
+            echo -e "${green}Access URL: http://${server_ip}:${existing_port}/${existing_webBasePath}${plain}"
+            echo -e "${yellow}No certificate configured. To add one: sulduz_xui → option 19 (SSL Certificate Management)${plain}"
         fi
     fi
 

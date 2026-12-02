@@ -107,6 +107,12 @@ before_show_menu() {
     show_menu
 }
 
+# import_xui_db runs from both the menu and "sulduz_xui import-xui-backup <file>"
+return_to_menu() {
+    [[ -z "$1" ]] && before_show_menu
+    return 0
+}
+
 install() {
     bash <(curl -Ls https://raw.githubusercontent.com/rezafazli1375/sulduz_xui/main/install.sh)
     if [[ $? == 0 ]]; then
@@ -797,7 +803,7 @@ install_firewall() {
         ufw allow ssh
         ufw allow http
         ufw allow https
-        ufw allow 2053/tcp #webPort
+        ufw allow 1302/tcp #webPort
         ufw allow 2096/tcp #subport
 
         # Enable the firewall
@@ -2206,13 +2212,173 @@ show_usage() {
 │  ${blue}sulduz_xui legacy${plain}                - Legacy version                   │
 │  ${blue}sulduz_xui install${plain}               - Install                          │
 │  ${blue}sulduz_xui uninstall${plain}             - Uninstall                        │
+│  ${blue}sulduz_xui import-xui-backup${plain}     - Import a 3x-ui (x-ui) backup     │
 └────────────────────────────────────────────────────────────────┘"
+}
+
+# Import a 3x-ui (x-ui) database without clashing with a running 3x-ui panel:
+# the source file is only read, and the sulduz_xui identity (port, base path,
+# login, xray api/metrics ports) is re-applied on the imported copy.
+import_xui_db() {
+    local default_src="/etc/x-ui/x-ui.db"
+    local dst="/etc/sulduz_xui/sulduz_xui.db"
+    local no_menu=""
+    local src="${2:-}"
+    [[ $# > 0 ]] && no_menu="$1"
+    src="${src:-$default_src}"
+
+    echo -e "${yellow}Import a 3x-ui (x-ui) panel backup${plain}"
+    echo -e "The source database is only read, never written. sulduz_xui keeps its own port, base path and login."
+    if [[ -z "$no_menu" ]]; then
+        read -rp "Source database / exported backup file [${default_src}]: " answer
+        src="${answer:-$default_src}"
+    fi
+    if [[ ! -f "$src" ]]; then
+        LOGE "File not found: ${src}"
+        echo -e "${yellow}Copy the backup to this server first, e.g. scp root@old-server:/etc/x-ui/x-ui.db /root/${plain}"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+    if [[ "$src" == "$dst" ]]; then
+        LOGE "Refusing to import the sulduz_xui database into itself"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+    if ! head -c 15 "$src" 2> /dev/null | grep -q "SQLite format 3"; then
+        LOGE "Not a SQLite database: ${src}"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+    if ! command -v sqlite3 > /dev/null 2>&1; then
+        LOGE "sqlite3 is needed for this operation (apt install -y sqlite3 / yum install -y sqlite / apk add sqlite)"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+    if [[ -z "$(sqlite3 "$src" "select name from sqlite_master where type='table' and name='inbounds';" 2> /dev/null)" ]]; then
+        LOGE "No inbounds table found - ${src} is not a 3x-ui database"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+
+    local src_inbounds src_clients
+    src_inbounds=$(sqlite3 "$src" "select count(*) from inbounds;" 2> /dev/null)
+    src_clients=$(sqlite3 "$src" "select ifnull(sum((select count(*) from json_each(json_extract(settings,'\$.clients')))),0) from inbounds;" 2> /dev/null)
+    echo -e "Source: ${green}${src}${plain} - ${src_inbounds:-?} inbound(s), ${src_clients:-?} client(s) inside the inbound JSON"
+
+    confirm "Replace the current sulduz_xui database with this backup?" "n"
+    if [[ $? != 0 ]]; then
+        echo -e "${yellow}Cancelled, nothing was changed.${plain}"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+
+    local cur_port cur_base cur_sub
+    cur_port=$(sqlite3 "$dst" "select value from settings where key='webPort';" 2> /dev/null)
+    cur_base=$(sqlite3 "$dst" "select value from settings where key='webBasePath';" 2> /dev/null)
+    cur_sub=$(sqlite3 "$dst" "select value from settings where key='subPort';" 2> /dev/null)
+    cur_port=${cur_port:-1302}
+    cur_base=${cur_base:-/sulduzxui/}
+    cur_sub=${cur_sub:-2096}
+
+    if [[ $release == "alpine" ]]; then
+        rc-service sulduz_xui stop
+    else
+        systemctl stop sulduz_xui
+    fi
+    sleep 2
+
+    local ts bak
+    ts=$(date +%Y%m%d-%H%M%S)
+    bak="${dst}.pre-import-${ts}"
+    if [[ -f "$dst" ]]; then
+        sqlite3 "$dst" "pragma wal_checkpoint(TRUNCATE);" > /dev/null 2>&1
+        cp -f "$dst" "$bak" && echo -e "Previous database kept at ${green}${bak}${plain}"
+    fi
+    # stale write-ahead log of the replaced database must not survive it
+    rm -f "${dst}-wal" "${dst}-shm"
+
+    if ! sqlite3 "$src" ".backup $dst"; then
+        LOGE "Database copy failed, sulduz_xui still uses the previous file"
+        if [[ $release == "alpine" ]]; then
+            rc-service sulduz_xui start
+        else
+            systemctl start sulduz_xui
+        fi
+        return_to_menu "$no_menu"
+        return 0
+    fi
+
+    sqlite3 "$dst" <<SQL
+update settings set value='${cur_port}' where key='webPort';
+update settings set value='${cur_base}' where key='webBasePath';
+update settings set value='${cur_sub}' where key='subPort';
+update settings set value='' where key in ('webCertFile','webKeyFile','subCertFile','subKeyFile');
+update settings set value='false' where key='tgBotEnable';
+update settings set value=replace(replace(replace(value,'"port": 62789','"port": 63789'),'"port":62789','"port":63789'),':11111"',':11112"') where key='xrayTemplateConfig';
+SQL
+
+    local api_port
+    api_port=$(sqlite3 "$dst" "select value from settings where key='xrayTemplateConfig';" 2> /dev/null | grep -o '"port":[[:space:]]*[0-9]\{1,5\}' | head -1 | grep -o '[0-9]\{1,5\}')
+    if [[ -n "$api_port" && "$api_port" != "63789" ]]; then
+        echo -e "${yellow}The imported xray template uses API port ${api_port} instead of 63789 - check that the 3x-ui panel does not use it too${plain}"
+    fi
+
+    local embedded_clients source_client_rows
+    embedded_clients=$(sqlite3 "$dst" "select ifnull(sum((select count(*) from json_each(json_extract(settings,'\$.clients')))),0) from inbounds;" 2> /dev/null)
+    source_client_rows=$(sqlite3 "$src" "select count(*) from clients;" 2> /dev/null)
+    if [[ "${embedded_clients:-0}" == "0" && "${source_client_rows:-0}" != "0" ]]; then
+        echo -e "${red}This backup keeps its clients in a separate table (3x-ui newer than 2.9.4), so sulduz_xui cannot read them.${plain}"
+        echo -e "${yellow}Restore ${bak} to undo: systemctl stop sulduz_xui && cp ${bak} ${dst} && systemctl start sulduz_xui${plain}"
+        return_to_menu "$no_menu"
+        return 0
+    fi
+
+    local conflicts="" p
+    while read -r p; do
+        [[ -z "$p" ]] && continue
+        if is_port_in_use "$p"; then
+            conflicts+="${p},"
+        fi
+    done < <(sqlite3 "$dst" "select port from inbounds;" 2> /dev/null)
+    if [[ -n "$conflicts" ]]; then
+        conflicts=${conflicts%,}
+        echo -e "${red}These imported inbound ports are already bound on this server (3x-ui or another service): ${conflicts}${plain}"
+        sqlite3 "$dst" "update inbounds set enable=0 where port in (${conflicts});"
+        echo -e "${yellow}Those inbounds were disabled so sulduz_xui cannot steal them from the running panel.${plain}"
+    fi
+    if confirm "Disable all imported inbounds so you can enable them one by one?" "n"; then
+        sqlite3 "$dst" "update inbounds set enable=0;"
+        echo -e "All imported inbounds are disabled. Enable the ones you need from the panel."
+    fi
+
+    if confirm "Reset the panel login to admin/admin?" "y"; then
+        ${xui_folder}/sulduz_xui setting -username admin -password admin -resetTwoFactor true > /dev/null 2>&1
+    fi
+
+    ${xui_folder}/sulduz_xui migrate > /dev/null 2>&1
+    if [[ $release == "alpine" ]]; then
+        rc-service sulduz_xui start
+    else
+        systemctl start sulduz_xui
+    fi
+    sleep 3
+    check_status
+    if [[ $? == 0 ]]; then
+        LOGI "sulduz_xui is running on the imported database"
+    else
+        LOGE "sulduz_xui did not start with the imported database"
+        echo -e "${yellow}Undo it with: systemctl stop sulduz_xui && cp ${bak} ${dst} && systemctl start sulduz_xui${plain}"
+    fi
+
+    echo -e "${green}Panel: http://<server-ip>:${cur_port}${cur_base}${plain}"
+    echo -e "${green}Subscription port kept at ${cur_sub}, 3x-ui panel settings untouched.${plain}"
+    return_to_menu "$no_menu"
 }
 
 show_menu() {
     echo -e "
 ╔────────────────────────────────────────────────╗
-│   ${green}3X-UI Panel Management Script${plain}                │
+│   ${green}Sulduz XUI Panel Management Script${plain}           │
 │   ${green}0.${plain} Exit Script                               │
 │────────────────────────────────────────────────│
 │   ${green}1.${plain} Install                                   │
@@ -2246,10 +2412,11 @@ show_menu() {
 │  ${green}24.${plain} Enable BBR                                │
 │  ${green}25.${plain} Update Geo Files                          │
 │  ${green}26.${plain} Speedtest by Ookla                        │
+│  ${green}27.${plain} Import 3x-ui Backup                       │
 ╚────────────────────────────────────────────────╝
 "
     show_status
-    echo && read -rp "Please enter your selection [0-26]: " num
+    echo && read -rp "Please enter your selection [0-27]: " num
 
     case "${num}" in
         0)
@@ -2333,8 +2500,11 @@ show_menu() {
         26)
             run_speedtest
             ;;
+        27)
+            check_install && import_xui_db
+            ;;
         *)
-            LOGE "Please enter the correct number [0-26]"
+            LOGE "Please enter the correct number [0-27]"
             ;;
     esac
 }
@@ -2382,6 +2552,9 @@ if [[ $# > 0 ]]; then
             ;;
         "uninstall")
             check_install 0 && uninstall 0
+            ;;
+        "import-xui-backup")
+            check_install 0 && import_xui_db 0 "$2"
             ;;
         "update-all-geofiles")
             check_install 0 && update_all_geofiles 0 && restart 0

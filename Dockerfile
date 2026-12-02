@@ -51,7 +51,8 @@ RUN chmod +x \
   /usr/bin/sulduz_xui
 
 ENV XUI_ENABLE_FAIL2BAN="true"
-EXPOSE 2053
+EXPOSE 1302
+EXPOSE 2096
 VOLUME [ "/etc/sulduz_xui" ]
 CMD [ "./sulduz_xui" ]
 ENTRYPOINT [ "/app/DockerEntrypoint.sh" ]
