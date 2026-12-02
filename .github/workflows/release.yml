@@ -171,7 +171,7 @@ jobs:
           file: sulduz_xui-linux-${{ matrix.platform }}.tar.gz
           asset_name: sulduz_xui-linux-${{ matrix.platform }}.tar.gz
           overwrite: true
-          prerelease: true
+          prerelease: false
 
   # =================================
   #  Windows Build
@@ -267,4 +267,4 @@ jobs:
           file: sulduz_xui-windows-amd64.zip
           asset_name: sulduz_xui-windows-amd64.zip
           overwrite: true
-          prerelease: true
+          prerelease: false
