@@ -70,6 +70,10 @@ jobs:
           go-version-file: go.mod
           check-latest: true
 
+      - name: Stamp the release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: echo "${GITHUB_REF_NAME#v}" > config/version
+
       - name: Build 3X-UI
         run: |
           export CGO_ENABLED=1
@@ -205,6 +209,10 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-sqlite3
             mingw-w64-x86_64-pkg-config
+
+      - name: Stamp the release version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: echo "${GITHUB_REF_NAME#v}" > config/version
 
       - name: Build 3X-UI for Windows (CGO)
         shell: msys2 {0}
