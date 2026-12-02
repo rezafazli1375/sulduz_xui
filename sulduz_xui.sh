@@ -22,12 +22,14 @@ function LOGI() {
 # Port helpers: detect listener and owning process (best effort)
 is_port_in_use() {
     local port="$1"
+    # awk's END rule overrides an earlier exit, so the match has to be latched
+    # in a variable instead of exiting with status 0 directly.
     if command -v ss > /dev/null 2>&1; then
-        ss -ltn 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {exit 0} END {exit 1}'
+        ss -ltn 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {found=1; exit} END {exit !found}'
         return
     fi
     if command -v netstat > /dev/null 2>&1; then
-        netstat -lnt 2> /dev/null | awk -v p=":${port} " '$4 ~ p {exit 0} END {exit 1}'
+        netstat -lnt 2> /dev/null | awk -v p=":${port}$" '$4 ~ p {found=1; exit} END {exit !found}'
         return
     fi
     if command -v lsof > /dev/null 2>&1; then
@@ -2346,7 +2348,7 @@ SQL
         sqlite3 "$dst" "update inbounds set enable=0 where port in (${conflicts});"
         echo -e "${yellow}Those inbounds were disabled so sulduz_xui cannot steal them from the running panel.${plain}"
     fi
-    if confirm "Disable all imported inbounds so you can enable them one by one?" "n"; then
+    if confirm "Disable all imported inbounds so you can enable them one by one?" "y"; then
         sqlite3 "$dst" "update inbounds set enable=0;"
         echo -e "All imported inbounds are disabled. Enable the ones you need from the panel."
     fi
@@ -2368,6 +2370,26 @@ SQL
     else
         LOGE "sulduz_xui did not start with the imported database"
         echo -e "${yellow}Undo it with: systemctl stop sulduz_xui && cp ${bak} ${dst} && systemctl start sulduz_xui${plain}"
+    fi
+
+    local shared="" f foreign
+    for f in $(sqlite3 "$dst" "select port from inbounds where enable=1;" 2> /dev/null); do
+        # xray reuses a listening socket instead of failing, so a port held by the
+        # other panel ends up shared rather than refused - catch it on the live sockets
+        foreign=$(ss -ltnp 2> /dev/null | grep ":${f} " | grep -v "sulduz_xui" | grep -c "users:")
+        if [[ "$foreign" != "0" ]]; then
+            shared+="${f},"
+        fi
+    done
+    if [[ -n "$shared" ]]; then
+        shared=${shared%,}
+        echo -e "${red}Port(s) ${shared} stayed shared with another process, those inbounds are disabled${plain}"
+        sqlite3 "$dst" "update inbounds set enable=0 where port in (${shared});"
+        if [[ $release == "alpine" ]]; then
+            rc-service sulduz_xui restart
+        else
+            systemctl restart sulduz_xui
+        fi
     fi
 
     echo -e "${green}Panel: http://<server-ip>:${cur_port}${cur_base}${plain}"
