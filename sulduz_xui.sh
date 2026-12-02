@@ -2274,10 +2274,12 @@ import_xui_db() {
         return 0
     fi
 
-    local cur_port cur_base cur_sub
+    local cur_port cur_base cur_sub cur_listen src_domain
     cur_port=$(sqlite3 "$dst" "select value from settings where key='webPort';" 2> /dev/null)
     cur_base=$(sqlite3 "$dst" "select value from settings where key='webBasePath';" 2> /dev/null)
     cur_sub=$(sqlite3 "$dst" "select value from settings where key='subPort';" 2> /dev/null)
+    cur_listen=$(sqlite3 "$dst" "select value from settings where key='webListen';" 2> /dev/null)
+    src_domain=$(sqlite3 "$src" "select value from settings where key='webDomain';" 2> /dev/null)
     cur_port=${cur_port:-1302}
     cur_base=${cur_base:-/sulduzxui/}
     cur_sub=${cur_sub:-2096}
@@ -2314,10 +2316,15 @@ import_xui_db() {
 update settings set value='${cur_port}' where key='webPort';
 update settings set value='${cur_base}' where key='webBasePath';
 update settings set value='${cur_sub}' where key='subPort';
-update settings set value='' where key in ('webCertFile','webKeyFile','subCertFile','subKeyFile');
+update settings set value='${cur_listen}' where key='webListen';
+update settings set value='' where key in ('webDomain','webCertFile','webKeyFile','subCertFile','subKeyFile');
 update settings set value='false' where key='tgBotEnable';
 update settings set value=replace(replace(replace(value,'"port": 62789','"port": 63789'),'"port":62789','"port":63789'),':11111"',':11112"') where key='xrayTemplateConfig';
 SQL
+
+    if [[ -n "$src_domain" ]]; then
+        echo -e "${yellow}The backup enforced webDomain ${src_domain} (every other host gets 403); it is cleared so you can reach this panel by IP.${plain}"
+    fi
 
     local api_port
     api_port=$(sqlite3 "$dst" "select value from settings where key='xrayTemplateConfig';" 2> /dev/null | grep -o '"port":[[:space:]]*[0-9]\{1,5\}' | head -1 | grep -o '[0-9]\{1,5\}')
